@@ -1,11 +1,10 @@
 #!/bin/sh
-# Rebuilds ../index.html and ../sw.js from the parts in this folder.
 cd "$(dirname "$0")"
-{ cat head.html; cat body.html; printf '<script>\n'; cat app.js; printf '\n</script>\n</body>\n</html>\n'; } > ../index.html
-cd ..
+{ cat head.html; cat body.html; printf '<script>\n'; awk '/^\/\*@IOT\*\/$/{system("cat iot.js");next} /^\/\*@EXPORT\*\/$/{system("cat export.js");next} 1' app.js; printf '\n</script>\n</body>\n</html>\n'; } > index.html
+cp index.html dist/index.html
 VER=$(sha1sum index.html | cut -c1-10)
-FILES=$(find fonts icons pdfjs -type f | sort | sed 's/^/".\//;s/$/",/' | tr -d '\n')
-cat > sw.js <<SW
+FILES=$(cd dist && find fonts icons pdfjs -type f | sort | sed 's/^/".\//;s/$/",/' | tr -d '\n')
+cat > dist/sw.js <<SW
 const V='satchel-$VER';
 const FILES=['./','./index.html','./manifest.webmanifest',$FILES];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
