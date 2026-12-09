@@ -1,4 +1,4 @@
-# Satchel Notes
+# Shadow Note
 
 A personal note-taking app in the spirit of OneNote, for iPad and PC.
 
