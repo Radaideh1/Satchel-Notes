@@ -153,6 +153,11 @@ wss.on('connection', (ws, req) => {
 });
 setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate(); continue; } c.alive = false; try { c.ping(); } catch {} } }, 30000);
 
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE') console.error(`\n  Port ${PORT} is already in use - the server is probably already running in another window.\n  Close the other window, or keep using it.\n`);
+  else console.error('\n  Could not start the server:', e.message, '\n');
+  process.exit(1);
+});
 server.listen(PORT, '0.0.0.0', () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
   console.log(`
