@@ -18,10 +18,14 @@
    <div id="tabs" role="tablist">
     <button class="tab on" data-tab="home">Home</button><button class="tab" data-tab="insert">Insert</button><button class="tab" data-tab="draw">Draw</button><button class="tab" data-tab="view">View</button>
    </div>
+   <button id="readPill" title="Leave reading mode"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg><span>Reading</span><b>Edit</b></button>
    <div id="crumbs"></div>
+   <div id="topR">
    <div id="syncDot" hidden title="Sync"><svg class="ic" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z"/></svg></div><div id="status" class="saving" role="status" title="Loading"><i></i></div>
    <button class="iconbtn" id="sideSwap" title="Swap the two pages" aria-label="Swap pages"><svg class="ic" viewBox="0 0 24 24"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button><button class="iconbtn" id="sideClose" title="Close this side" aria-label="Close split"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+   <button class="iconbtn" id="readBtn" title="Reading mode — browse without changing anything" aria-label="Reading mode"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg></button>
    <button class="iconbtn" id="setBtn" title="Settings" aria-label="Settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+   </div>
   </div>
   <div id="tools"></div>
   <div id="secCard"></div>
