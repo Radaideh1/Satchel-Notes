@@ -188,7 +188,8 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 #view[data-tone=dark]{--ink:#ececf1;--mute:#a6a6b0;--autoink:#f2f2f2;--chip:rgba(255,255,255,.07);--line:rgba(255,255,255,.15);--hov:rgba(255,255,255,.07)}
 #view{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #view.fingerdraw{touch-action:none}
-#sizer{position:relative}
+#sizer{position:relative;transform-origin:0 0;backface-visibility:hidden}
+#ink{will-change:auto}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0;--rule:rgba(86,146,240,.42);--sp:28px;--lh:28px;-webkit-touch-callout:none}
 #stage[data-rule=lines]{background-image:linear-gradient(to bottom,transparent calc(var(--sp) - 1px),var(--rule) calc(var(--sp) - 1px));background-size:100% var(--sp)}
 #stage[data-rule=lines].margin{background-image:linear-gradient(to right,transparent 52px,rgba(229,83,75,.5) 52px,rgba(229,83,75,.5) 53.5px,transparent 53.5px),linear-gradient(to bottom,transparent calc(var(--sp) - 1px),var(--rule) calc(var(--sp) - 1px));background-size:100% 100%,100% var(--sp)}
@@ -865,7 +866,7 @@ function strokeEl(st){const c=colOf(st.c);
  const g=document.createElementNS(NS,'g');g.dataset.id=st.id;g.setAttribute('style','stroke:'+c+';fill:none');g.setAttribute('stroke-linecap','round');g.setAttribute('stroke-linejoin','round');
  const p=st.p,n=p.length/3;const add=(d,w)=>{const e=document.createElementNS(NS,'path');e.setAttribute('d',d);e.setAttribute('stroke-width',f1(w));g.appendChild(e);};
  if(n<2){add(`M${f1(p[0])},${f1(p[1])}l.01,0`,pw(st.w,p[2]));return g;}
- const step=Math.max(.08,st.w*.05);let start=0,lvl=null;
+ const step=Math.max(.2,st.w*.11);let start=0,lvl=null;
  for(let i=1;i<n;i++){const w=Math.max(.35,Math.round(pw(st.w,(p[i*3-1]+p[i*3+2])/2)/step)*step);if(lvl===null){lvl=w;start=i-1;}else if(Math.abs(w-lvl)>1e-6){add(crD(p,start,i-1),lvl);start=i-1;lvl=w;}}
  add(crD(p,start,n-1),lvl);return g;}
 function renderInk(){ink.innerHTML='<g id="gHl"></g><g id="gPn"></g><g id="gLive"></g>';if(!S.doc)return;const gh=$('#gHl'),gp=$('#gPn');const fh=document.createDocumentFragment(),fp=document.createDocumentFragment();
@@ -1017,8 +1018,8 @@ const stylusGuard=e=>{for(const t of e.changedTouches){if(t.touchType==='stylus'
 wrap.addEventListener('touchstart',stylusGuard,{passive:false});wrap.addEventListener('touchmove',stylusGuard,{passive:false});
 let pinch=null,zt=null,wheelT=0;
 function zoomBegin(mx,my){const vr=view.getBoundingClientRect();zt={z0:S.zoom,k:1,vr,sl:view.scrollLeft,st:view.scrollTop,ax:mx,ay:my,mx,my};sizer.classList.remove('enter');sizer.style.transformOrigin=`${view.scrollLeft+mx-vr.left}px ${view.scrollTop+my-vr.top}px`;sizer.style.willChange='transform';$('#selBar').style.visibility='hidden';hideImgBar();}
-function zoomMove(k,mx,my){if(!zt)return;let z=zt.z0*k;if(z>4)z=4*Math.pow(z/4,.3);if(z<.25)z=.25*Math.pow(z/.25,.3);zt.k=z/zt.z0;zt.mx=mx;zt.my=my;sizer.style.transform=`translate(${mx-zt.ax}px,${my-zt.ay}px) scale(${zt.k})`;}
-function zoomEnd(){if(!zt)return;const shown=zt.z0*zt.k,z=clamp(shown,.25,4),v=zt;zt=null;const Px=(v.sl+v.ax-v.vr.left)/v.z0,Py=(v.st+v.ay-v.vr.top)/v.z0;sizer.style.transform='';sizer.style.willChange='';S.zoom=z;sizeStage();
+function zoomMove(k,mx,my){if(!zt)return;let z=zt.z0*k;if(z>4)z=4*Math.pow(z/4,.3);if(z<.25)z=.25*Math.pow(z/.25,.3);zt.k=z/zt.z0;zt.mx=mx;zt.my=my;if(!zt.raf)zt.raf=requestAnimationFrame(()=>{if(!zt)return;zt.raf=0;sizer.style.transform=`translate3d(${zt.mx-zt.ax}px,${zt.my-zt.ay}px,0) scale(${zt.k})`;});}
+function zoomEnd(){if(!zt)return;if(zt.raf)cancelAnimationFrame(zt.raf);const shown=zt.z0*zt.k,z=clamp(shown,.25,4),v=zt;zt=null;const Px=(v.sl+v.ax-v.vr.left)/v.z0,Py=(v.st+v.ay-v.vr.top)/v.z0;sizer.style.transform='';sizer.style.willChange='';S.zoom=z;sizeStage();
  const wl=Px*z-(v.mx-v.vr.left),wt=Py*z-(v.my-v.vr.top);view.scrollLeft=wl;view.scrollTop=wt;const dx=view.scrollLeft-wl,dy=view.scrollTop-wt,rs=shown/z;
  if(Math.abs(dx)>1||Math.abs(dy)>1||Math.abs(rs-1)>.005){sizer.style.transformOrigin=`${Px*z}px ${Py*z}px`;try{sizer.animate([{transform:`translate(${dx}px,${dy}px) scale(${rs})`},{transform:'none'}],{duration:620,easing:'cubic-bezier(.16,.84,.3,1)'});}catch{}}$('#selBar').style.visibility='visible';posSelBar();posImgBar();saveScroll();}
 view.addEventListener('touchstart',e=>{const ts=[...e.touches].filter(t=>t.touchType!=='stylus');if(ts.length===2&&!(e.target.closest&&e.target.closest('.img.picked'))&&!IG){if(e.cancelable)e.preventDefault();const [a,b]=ts;if(cur&&cur.ptype==='touch')cancelInk();tapStart=null;
@@ -1087,10 +1088,13 @@ function renderDraw(){const el=$('#drawTools');if(!el)return;const P=S.set.pens,
 function updateViewTab(){const vt=$('#vTheme');if(vt)vt.innerHTML=`${ic('gear')}<span class="lb">Settings</span>`;const vs=$('#vSize');if(vs)vs.value=S.set.size;
  if(!S.doc)return;const p=S.doc.paper;const pd=$('#pcDot');if(pd)pd.style.background=p.bg||'var(--page)';if($('#vOrient'))$('#vOrient').value=p.orient;const a=$('#vA4');if(a)a.classList.toggle('on',!!p.a4);const z=$('#zLbl');if(z)z.textContent=Math.round(S.zoom*100)+'%';}
 function paintBars(){const f=$('#foreBar'),h=$('#hiliBar');if(f)f.style.background=S.set.fore;if(h)h.style.background=S.set.hili;}
+function syncDraw(){const el=$('#drawTools');if(!el||!el.firstChild){renderDraw();return;}$$('[data-tool]',el).forEach(b=>b.classList.toggle('on',b.dataset.tool===S.tool));
+ const r=$('[data-a=ruler]',el);if(r)r.classList.toggle('on',R.on);const pc=$('[data-a=pencil]',el);if(pc)pc.classList.toggle('on',!!S.set.pencilDraws);const fg=$('[data-a=finger]',el);if(fg)fg.classList.toggle('on',!!S.set.touchDraw);
+ const er=$('[data-tool=eraser] .lb',el);if(er)er.textContent=S.set.eraser==='point'?'Point eraser':'Eraser';}
 function setTool(t){S.tool=t;if(/^(pen|hl)/.test(t))S.ui.lastInk=t;if(t.startsWith('pen'))S.ui.lastPen=+t.slice(3);saveUI();clearSel();if(t!=='type'){blurEditor();selectImg(null);}
- stage.classList.toggle('inkmode',t!=='type');view.classList.toggle('fingerdraw',t!=='type'&&S.set.touchDraw);renderDraw();}
+ stage.classList.toggle('inkmode',t!=='type');view.classList.toggle('fingerdraw',t!=='type'&&S.set.touchDraw);syncDraw();}
 function pickTool(t,btn){if(S.tool!==t){setTool(t);return;}
- if(t==='eraser'){S.set.eraser=S.set.eraser==='point'?'stroke':'point';markSet();renderDraw();toast(S.set.eraser==='point'?'Point eraser: rubs out only what you touch':'Stroke eraser: removes whole strokes');}
+ if(t==='eraser'){S.set.eraser=S.set.eraser==='point'?'stroke':'point';markSet();syncDraw();toast(S.set.eraser==='point'?'Point eraser: rubs out only what you touch':'Stroke eraser: removes whole strokes');}
  else if(t==='shape'){const r=btn.getBoundingClientRect();menu(r.left,r.bottom+6,['line','arrow','rect','ellipse'].map(k=>({label:{line:'Line',arrow:'Arrow',rect:'Rectangle',ellipse:'Ellipse'}[k],icon:k,act:()=>{S.set.shape=k;markSet();renderDraw();}})).concat(['-',{label:'Tip: hold Shift for straight angles, squares and circles',act:()=>{}}]));}
  else if(/^(pen|hl)/.test(t)){const cfg=toolCfg(t),hl=t.startsWith('hl');openColor(btn,{color:cfg.c,width:cfg.w,wmin:hl?6:.6,wmax:hl?40:16,hl,title:hl?'Highlighter':'Pen',onColor:c=>{cfg.c=c;markSet();renderDraw();},onWidth:w=>{cfg.w=w;markSet();renderDraw();}});}}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;$$('.tab').forEach(x=>x.classList.toggle('on',x===b));$$('#tools .tp').forEach(p=>p.classList.toggle('on',p.dataset.tab===b.dataset.tab));S.ui.tab=b.dataset.tab;saveUI();$('#tools').scrollLeft=0;
@@ -1117,7 +1121,7 @@ function action(a,btn){switch(a){
  case 'date':{if(!S.doc)return;const txt=fmtDate(now());const ed=edActive()||restoreSel();if(ed){insertHTML(esc(txt));syncBlock(ed.closest('.blk'));}else{const c=viewSpot();if(createBlock(c.x,c.y)){insertHTML(esc(txt));syncFocused();}}break;}
  case 'img':if(S.doc)$('#fileImg').click();else toast('Open a page first');break;
  case 'ruler':if(!S.doc){toast('Open a page first');return;}toggleRuler();break;
- case 'pencil':S.set.pencilDraws=!S.set.pencilDraws;markSet();renderDraw();toast(S.set.pencilDraws?'Your stylus draws even in Type mode':'Your stylus now works like a finger in Type mode');break;
+ case 'pencil':S.set.pencilDraws=!S.set.pencilDraws;markSet();syncDraw();toast(S.set.pencilDraws?'Your stylus draws even in Type mode':'Your stylus now works like a finger in Type mode');break;
  case 'finger':S.set.touchDraw=!S.set.touchDraw;markSet();setTool(S.tool);toast(S.set.touchDraw?'Fingers draw now — use two fingers to scroll and zoom':'Fingers scroll again');break;
  case 'a4':if(S.doc){S.doc.paper.a4=!S.doc.paper.a4;markDoc(S.doc);sizeStage();updateViewTab();}break;
  case 'paperDefault':if(S.doc){S.set.paper={...S.doc.paper};markSet();toast('New pages will use this paper');}break;
