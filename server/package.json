@@ -1,0 +1,9 @@
+{
+  "name": "shadow-note-sync",
+  "version": "1.0.0",
+  "description": "Sync server for Shadow Note. Keeps a copy of every page and passes changes between your devices.",
+  "main": "shadow-sync.js",
+  "scripts": { "start": "node shadow-sync.js" },
+  "license": "MIT",
+  "dependencies": { "ws": "^8.18.0" }
+}
