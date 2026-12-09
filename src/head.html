@@ -200,8 +200,7 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 .sbar.v.grab.on{pointer-events:auto;touch-action:none;cursor:grab}
 .sbar.v.grab::before{content:"";position:absolute;top:-10px;bottom:-10px;right:-3px;width:40px}
 .sbar.v.grab.drag{width:10px;opacity:.95;transition:width .15s,opacity .1s}
-#bake{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;visibility:hidden}
-#ink.baked #gHl,#ink.baked #gPn{visibility:hidden}.sbar.h{left:0;bottom:3px;height:5px}
+.sbar.h{left:0;bottom:3px;height:5px}
 #view.fingerdraw{touch-action:none}
 #sizer{position:absolute;inset:0;transform-origin:0 0}
 #ink{will-change:auto}
@@ -271,6 +270,9 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 
 /* ruler */
 #live{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+#inkLayer{position:absolute;left:0;top:0;z-index:3;pointer-events:none}
+.inkgen{position:absolute;left:0;top:0;transform-origin:0 0}
+.inkgen canvas{position:absolute;display:block;width:1024px;height:1024px}
 #ruler{position:absolute;left:0;top:0;display:none;transform-origin:50% 50%;touch-action:none;z-index:5;cursor:grab;border-radius:7px;background:color-mix(in srgb,var(--pane) 62%,transparent);border:1px solid var(--line);box-shadow:var(--shadow)}
 #ruler svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #ruler line{stroke:var(--ink);stroke-width:1;opacity:.7}
@@ -365,7 +367,7 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 @keyframes popIn{from{opacity:0;transform:translateY(-6px) scale(.97)}}
 @keyframes fadeIn{from{opacity:0}}
 @keyframes growIn{from{opacity:0;transform:translateY(-6px)}}
-@keyframes pageIn{from{opacity:0;transform:translateY(10px)}}
+@keyframes pageIn{from{opacity:0}}
 .pop{animation:popIn .16s cubic-bezier(.2,.8,.3,1);transform-origin:top left}
 #dlg.on{animation:fadeIn .16s}#dlg.on .dbox{animation:popIn .2s cubic-bezier(.2,.8,.3,1)}
 .grow-in{animation:growIn .22s cubic-bezier(.2,.8,.3,1)}
