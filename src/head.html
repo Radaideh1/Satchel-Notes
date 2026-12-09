@@ -158,7 +158,8 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 @keyframes pulse{50%{transform:scale(.7)}}
 #tools{display:flex;align-items:center;padding:5px 8px;background:var(--rib);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;min-height:54px}
 #tools::-webkit-scrollbar,#tabs::-webkit-scrollbar{display:none}
-.tp{display:none;align-items:center;gap:3px}
+.tp{display:none;align-items:center;gap:3px;flex:none}.tp>*{flex-shrink:0}
+.vsz{display:grid;place-items:center;width:30px;height:42px;color:var(--mute)}.vsz .ic{width:18px;height:18px}
 .tp.on{display:flex}
 .tb{height:42px;min-width:42px;padding:0 9px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:6px;flex:none;color:var(--ink);font-size:15px;position:relative}
 .tb{transition:background .14s,box-shadow .14s,transform .1s}.tb:hover{background:var(--hov)}.tb:active{transform:scale(.93)}
@@ -213,12 +214,7 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 #sizer{position:absolute;inset:0;transform-origin:0 0}
 #ink{will-change:auto}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0;--rule:rgba(86,146,240,.42);--sp:28px;--lh:28px;-webkit-touch-callout:none}
-#stage[data-rule=lines]{background-image:linear-gradient(to bottom,transparent calc(var(--sp) - 1px),var(--rule) calc(var(--sp) - 1px));background-size:100% var(--sp)}
-#stage[data-rule=lines].margin{background-image:linear-gradient(to right,transparent 52px,rgba(229,83,75,.5) 52px,rgba(229,83,75,.5) 53.5px,transparent 53.5px),linear-gradient(to bottom,transparent calc(var(--sp) - 1px),var(--rule) calc(var(--sp) - 1px));background-size:100% 100%,100% var(--sp)}
-#stage.a4[data-rule=lines].margin{background-image:linear-gradient(to bottom,transparent calc(var(--sp) - 1px),var(--rule) calc(var(--sp) - 1px));background-size:100% var(--sp)}
-#stage[data-rule=grid]{background-image:linear-gradient(to bottom,transparent calc(var(--sp) - 1px),var(--rule) calc(var(--sp) - 1px)),linear-gradient(to right,transparent calc(var(--sp) - 1px),var(--rule) calc(var(--sp) - 1px));background-size:var(--sp) var(--sp)}
-#stage[data-rule=dots]{background-image:radial-gradient(circle at 1.5px 1.5px,var(--rule) 1.4px,transparent 1.9px);background-size:var(--sp) var(--sp)}
-#a4,#ink{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+#a4,#ink,#rules{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 #a4 .pg{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:9 7;opacity:.55}
 #a4 .mg{fill:none;stroke:var(--acc);stroke-width:1;stroke-dasharray:2 6;opacity:.35}
 #a4 text{fill:var(--acc);opacity:.6;font-size:12px;font-family:var(--nf)}
@@ -318,7 +314,7 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 #wheel{position:fixed;z-index:60;width:0;height:0;animation:wheelIn .16s cubic-bezier(.2,.8,.3,1)}
 #wheel::before{content:"";position:absolute;left:calc(-1*var(--wr,108px));top:calc(-1*var(--wr,108px));width:calc(2*var(--wr,108px));height:calc(2*var(--wr,108px));border-radius:50%;background:color-mix(in srgb,var(--pane) 86%,transparent);border:1px solid var(--line);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #wheel .wi,#wheel .wc{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:grid;place-items:center;background:var(--chip);border:1px solid var(--line);color:var(--ink);transition:transform .12s,background .12s}
-#wheel .wc{left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px;color:var(--mute)}
+#wheel.shp .wc{color:var(--acc)}#wheel .wc{left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px;color:var(--mute)}
 #wheel .wi.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 45%,transparent)}
 #wheel .wi.hot,#wheel .wi:active{transform:scale(1.18);background:var(--hov)}
 .wdot{width:20px;height:20px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.15)}.wdot.wh{width:22px;height:12px;border-radius:4px;opacity:.85}

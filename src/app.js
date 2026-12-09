@@ -198,11 +198,12 @@ function saveScroll(){if(!S.doc)return;S.ui.scroll=S.ui.scroll||{};S.ui.scroll[S
 function restoreScroll(){stopCam();viewDirty();const s=S.ui.scroll&&S.ui.scroll[S.doc.id];let z=s?clamp(s[2]||1,.25,4):1;if(pdfMode())z=s?zClamp(z):pdfFit();let x=0,y=0;if(s){if(s[3]){x=s[0];y=s[1];}else{x=-s[0];y=-s[1];}}const c=clampCam(x,y,z);camSet(c.x,c.y,z);applyZoom();lastVW=vw();lastVL=vRect().left;inkShowSoon();}
 
 /* ================= paper: rule lines + A4 guides ================= */
+const BOARD={c:6,r:3};
 const pageW=()=>S.doc&&S.doc.paper.orient==='l'?A4.h:A4.w;
 const pageH=()=>S.doc&&S.doc.paper.orient==='l'?A4.w:A4.h;
 function metrics(){const r=RULES[S.doc?S.doc.paper.rule:'none']||RULES.none;const lh=r.k==='lines'?r.sp:r.k==='grid'?(r.sp<24?r.sp*2:r.sp):r.k==='dots'?r.sp:28;const fs=S.set.size;const off=Math.max(0,Math.round(lh-(lh-fs)/2-fs*.8-3));return {lh,off,k:r.k};}
 function applyPaper(){const p=S.doc.paper,r=RULES[p.rule]||RULES.none;stage.dataset.rule=r.k;stage.classList.toggle('a4',!!p.a4);stage.classList.toggle('margin',r.k==='lines'&&p.margin!==false);
- view.style.background=p.bg||'';view.classList.toggle('pdfdoc',!!(S.it&&S.it.kind==='pdf'));PDF.rects=null;if(p.bg){const n=parseInt(p.bg.slice(1),16);const L=(.299*(n>>16&255)+.587*(n>>8&255)+.114*(n&255))/255;view.dataset.tone=L>.55?'light':'dark';}else delete view.dataset.tone;stage.style.setProperty('--sp',r.sp+'px');stage.style.setProperty('--rule',RULE_COLORS[p.color]||RULE_COLORS.blue);
+ view.style.background=p.bg||'';view.classList.toggle('pdfdoc',!!(S.it&&S.it.kind==='pdf'));PDF.rects=null;if(p.bg){const n=parseInt(p.bg.slice(1),16);const L=(.299*(n>>16&255)+.587*(n>>8&255)+.114*(n&255))/255;view.dataset.tone=L>.55?'light':'dark';}else delete view.dataset.tone;stage.style.setProperty('--sp',r.sp+'px');stage.style.setProperty('--rule',RULE_COLORS[p.color]||RULE_COLORS.blue);S.rk='';drawRules();
  const m=metrics();stage.style.setProperty('--lh',m.lh+'px');stage.style.setProperty('--ns',S.set.size+'px');inkPaperChanged();}
 function sizeStage(){if(!S.doc)return;const d=S.doc;let mx=0,my=0;
  for(const b of d.blocks){mx=Math.max(mx,b.x+b.w);my=Math.max(my,b.y+blkH(b.id));}
@@ -212,11 +213,18 @@ function sizeStage(){if(!S.doc)return;const d=S.doc;let mx=0,my=0;
  const vW=vw()/CAM.z,vH=vh()/CAM.z;
  let W=Math.max(vW,mx+360,700,S.keepW||0),H=Math.max(vH,my+520)+S.extraH;
  if(pdfMode()){const o=d.pdfs[0];W=Math.max(o.x*2+o.w,mx+24);H=Math.max(o.y+pdfHeight(o)+24,my+40);}
- if(d.paper.a4&&!pdfMode()){W=Math.max(W,Math.ceil((mx+1)/pageW())*pageW()+60);H=Math.max(H,Math.ceil((my+240)/pageH())*pageH());}
+ if(!pdfMode()){/* a fixed board of 6 × 3 A4 pages (grows only to keep older notes that reach further) */const pw=pageW(),ph=pageH();W=Math.max(BOARD.c*pw,Math.ceil((mx-1)/pw)*pw);H=Math.max(BOARD.r*ph,Math.ceil((my-1)/ph)*ph);}
  if(!pdfMode())S.keepW=W;W=Math.ceil(W);H=Math.ceil(H);const ch=W!==S.W||H!==S.H||stage.style.width!==W+'px';S.W=W;S.H=H;
  if(ch){stage.style.width=W+'px';stage.style.height=H+'px';ink.setAttribute('width',W);ink.setAttribute('height',H);}
- const a4k=(d.paper.a4?'1':'0')+d.paper.orient+W+'x'+H;if(a4k!==S.a4k){S.a4k=a4k;drawA4();}
+ const a4k=(d.paper.a4?'1':'0')+d.paper.orient+W+'x'+H;if(a4k!==S.a4k){S.a4k=a4k;drawA4();}drawRules();
  const c=clampCam(CAM.x,CAM.y,CAM.z);if(c.x!==CAM.x||c.y!==CAM.y)camSet(c.x,c.y);else if(ch)showBars();}
+function drawRules(){const sv=$('#rules');if(!sv||!S.doc)return;const p=S.doc.paper,r=RULES[p.rule]||RULES.none,W=S.W,H=S.H;
+ const k=[p.rule,p.color,p.margin,p.a4,W,H,pdfMode()].join('|');if(k===S.rk)return;S.rk=k;sv.setAttribute('width',W);sv.setAttribute('height',H);
+ if(!r.k||pdfMode()){sv.innerHTML='';return;}const sp=r.sp,col=RULE_COLORS[p.color]||RULE_COLORS.blue;let d='',s='';
+ if(r.k==='dots'){for(let y=1.5;y<H;y+=sp)d+=`M1.5 ${y}H${W}`;s=`<path d="${d}" stroke="${col}" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="0 ${sp}" fill="none"/>`;}
+ else{for(let y=sp-.5;y<H;y+=sp)d+=`M0 ${y}H${W}`;if(r.k==='grid')for(let x=sp-.5;x<W;x+=sp)d+=`M${x} 0V${H}`;s=`<path d="${d}" stroke="${col}" stroke-width="1" fill="none"/>`;
+  if(r.k==='lines'&&p.margin!==false&&!p.a4)s+=`<rect x="52" y="0" width="1.5" height="${H}" fill="rgba(229,83,75,.5)"/>`;}
+ sv.innerHTML=s;}
 function drawA4(){const a=$('#a4');const d=S.doc;if(!d||!d.paper.a4){a.innerHTML='';return;}const pw=pageW(),ph=pageH();a.setAttribute('width',S.W);a.setAttribute('height',S.H);
  const cols=Math.ceil(S.W/pw),rows=Math.ceil(S.H/ph);let s='';
  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=c*pw,y=r*ph,n=c*rows+r+1;s+=`<rect class="pg" x="${x+.5}" y="${y+.5}" width="${pw-1}" height="${ph-1}"/><rect class="mg" x="${x+MARGIN.l}" y="${y+MARGIN.t}" width="${pw-MARGIN.l-MARGIN.r}" height="${ph-MARGIN.t-MARGIN.b}"/><text x="${x+pw-14}" y="${y+ph-16}" text-anchor="end">A4 · ${n}</text>`;}
@@ -229,12 +237,13 @@ const vw=()=>VWc||(VWc=view.clientWidth),vh=()=>VHc||(VHc=view.clientHeight);
 const vRect=()=>VRc||(VRc=view.getBoundingClientRect());
 const camTX=()=>{if(LIVECAM)return CAM.x;const d=devicePixelRatio||1;return Math.round(CAM.x*d)/d;},camTY=()=>{if(LIVECAM)return CAM.y;const d=devicePixelRatio||1;return Math.round(CAM.y*d)/d;};
 addEventListener('scroll',viewDirty,{passive:true});if(window.visualViewport){visualViewport.addEventListener('scroll',viewDirty);visualViewport.addEventListener('resize',viewDirty);}
-function camBounds(z){const cw=S.W*z,ch=S.H*z;if(pdfMode()&&cw<vw()){const cx=(vw()-cw)/2;return {minX:cx,maxX:cx,minY:Math.min(0,vh()-ch),maxY:0};}return {minX:Math.min(0,vw()-cw),maxX:0,minY:Math.min(0,vh()-ch),maxY:0};}
+function camBounds(z){const cw=S.W*z,ch=S.H*z;if(pdfMode()&&cw<vw()){const cx=(vw()-cw)/2;return {minX:cx,maxX:cx,minY:Math.min(0,vh()-ch),maxY:0};}
+ const cx=cw<vw()?(vw()-cw)/2:null,cy=!pdfMode()&&ch<vh()?(vh()-ch)/2:null;return {minX:cx??Math.min(0,vw()-cw),maxX:cx??0,minY:cy??Math.min(0,vh()-ch),maxY:cy??0};}
 const rub=(o,d)=>Math.sign(o)*d*(1-1/(Math.abs(o)/d*.55+1));
 function rubber(x,y,z){const b=camBounds(z);const fx=x>b.maxX?b.maxX+rub(x-b.maxX,vw()):x<b.minX?b.minX+rub(x-b.minX,vw()):x;const fy=y>b.maxY?b.maxY+rub(y-b.maxY,vh()):y<b.minY?b.minY+rub(y-b.minY,vh()):y;return {x:fx,y:fy};}
 function clampCam(x,y,z){const b=camBounds(z);return {x:clamp(x,b.minX,b.maxX),y:clamp(y,b.minY,b.maxY)};}
 const pdfFit=()=>clamp((vw()-24)/S.W,.3,1.6);
-function zLim(){if(pdfMode()){const f=pdfFit(),o=S.doc.pdfs[0],ph=o.pages[0]?o.pages[0][1]*o.w/o.pages[0][0]:1123;return [Math.max(.25,Math.min(f,(vh()-24)/ph)),Math.min(4,f*2.5)];}return [.25,4];}
+function zLim(){if(pdfMode()){const f=pdfFit(),o=S.doc.pdfs[0],ph=o.pages[0]?o.pages[0][1]*o.w/o.pages[0][0]:1123;return [Math.max(.25,Math.min(f,(vh()-24)/ph)),Math.min(4,f*2.5)];}/* zoom out far enough to see the whole board */return [Math.max(.1,Math.min(.25,(vw()-24)/S.W,(vh()-24)/S.H)),4];}
 const zClamp=z=>{const l=zLim();return clamp(z,l[0],l[1]);};
 const rubZ=(z,l=zLim())=>z>l[1]?l[1]*Math.pow(z/l[1],.35):z<l[0]?l[0]*Math.pow(z/l[0],.35):z;
 function camSet(x,y,z){CAM.x=x;CAM.y=y;if(z!=null){CAM.z=z;S.zoom=z;}stage.style.transform=LIVECAM?`translate3d(${x}px,${y}px,0) scale(${CAM.z})`:`translate(${camTX()}px,${camTY()}px) scale(${CAM.z})`;camMoved();}
@@ -242,7 +251,7 @@ function zLabel(){const zl=$('#zLbl');if(zl){const t=Math.round(clamp(CAM.z,.25,
 const pager=document.createElement('div');pager.id='pdfPager';wrap.appendChild(pager);
 function pdfPager(){if(!pdfMode()){pager.classList.remove('on');return;}const o=S.doc.pdfs[0];const cy=(vh()/2-CAM.y)/CAM.z-o.y;let acc=0,n=1;for(let i=0;i<o.pages.length;i++){const h=o.pages[i][1]*o.w/o.pages[i][0]+PDF_GAP;if(cy<acc+h){n=i+1;break;}acc+=h;n=i+1;}
  const pt=`${n} / ${o.pages.length}`;if(pager.textContent!==pt)pager.textContent=pt;pager.classList.add('on');clearTimeout(pager.t);pager.t=setTimeout(()=>pager.classList.remove('on'),1300);}
-function camMoved(){pdfSoon();if(LIVECAM&&pdfMode())pdfQuick();tlSoon();posSelBar();posImgBar();posBlkBar();showBars();clearTimeout(camMoved.t);pdfPager();camMoved.t=setTimeout(()=>{if(!S.doc)return;zLabel();if(!pdfMode()&&-CAM.y+vh()>S.H*CAM.z-260){S.extraH+=900;sizeStage();}saveScroll();},140);}
+function camMoved(){pdfSoon();if(LIVECAM&&pdfMode())pdfQuick();tlSoon();posSelBar();posImgBar();posBlkBar();showBars();clearTimeout(camMoved.t);pdfPager();camMoved.t=setTimeout(()=>{if(!S.doc)return;zLabel();saveScroll();},140);}
 function stopCam(){if(camRaf){cancelAnimationFrame(camRaf);camRaf=0;}}
 function promote(){clearTimeout(camAnimT);if(!LIVECAM){LIVECAM=true;stage.style.willChange='transform';}pdfInterrupt();}
 function gestureOn(){promote();}
@@ -785,9 +794,9 @@ function splitStroke(st,x,y,r){const p=st.s?densify(st.p,3):st.p;let any=false;c
  for(let i=0;i<p.length;i+=3){if(Math.hypot(p[i]-x,p[i+1]-y)<r){any=true;if(run.length>=6)parts.push(run);run=[];}else run.push(p[i],p[i+1],p[i+2]);}
  if(!any)return null;if(run.length>=6)parts.push(run);return parts.map(q=>({...st,id:uid(),p:q}));}
 let cur=null,rafP=0,lastInk=0;
-function beginInk(e,tool){pdfInterrupt(true);if(pdfMode()&&tool!=='eraser'&&tool!=='lasso'&&tool!=='marq'){const q=toStage(e.clientX,e.clientY);if(!pdfHit(q.x,q.y))return;}autoHideNav();const p=toStage(e.clientX,e.clientY);cur={tool,pid:e.pointerId,ptype:e.pointerType,before:histSnap()};
+function beginInk(e,tool){pdfInterrupt(true);if(!pdfMode()&&tool!=='eraser'&&tool!=='lasso'){const q=toStage(e.clientX,e.clientY);if(q.x<0||q.y<0||q.x>S.W||q.y>S.H)return;}if(pdfMode()&&tool!=='eraser'&&tool!=='lasso'&&tool!=='marq'){const q=toStage(e.clientX,e.clientY);if(!pdfHit(q.x,q.y))return;}autoHideNav();const p=toStage(e.clientX,e.clientY);cur={tool,pid:e.pointerId,ptype:e.pointerType,before:histSnap()};
  if(tool==='marq'){cur.k='marq';cur.a=p;cur.b=p;cur.sx=e.clientX;cur.sy=e.clientY;cur.el=liveEl();cur.el.setAttribute('class','lassoPath');return;}
- if((tool==='eraser'||tool==='lasso')&&e.pointerType!=='touch'){const c=cur;c.sx=e.clientX;c.sy=e.clientY;c.wT=setTimeout(()=>{if(cur!==c||c.changed||c.k==='move'||S.read)return;cancelInk();openWheel(c.sx,c.sy,c.pid);},560);}
+ if((tool==='eraser'||tool==='lasso'||tool==='shape')&&e.pointerType!=='touch'){const c=cur;c.sx=e.clientX;c.sy=e.clientY;c.wT=setTimeout(()=>{if(cur!==c||c.changed||c.k==='move'||S.read)return;cancelInk();openWheel(c.sx,c.sy,c.pid);},560);}
  if(tool==='eraser'){cur.k='erase';cur.changed=false;eraseAt(p);}
  else if(tool==='lasso'){if(S.sel&&inBox(p,S.sel.box)){cur.k='move';cur.start=p;cur.tx=0;cur.ty=0;selMoveStart();}else{clearSel();cur.k='lasso';cur.pts=[p.x,p.y];cur.el=liveEl();cur.el.setAttribute('class','lassoPath');}}
  else if(tool==='shape'){const pc=S.set.pens[S.ui.lastPen||0];cur.k='shape';cur.a=p;cur.b=p;cur.cfg={c:pc.c,w:Math.max(1.6,pc.w)};cur.el=liveEl();}
@@ -832,12 +841,13 @@ function scribbleOut(st,before){const p=st.p,n=p.length/3;if(n<14||!S.doc)return
  if(!S.ui.scribbleTip){S.ui.scribbleTip=1;saveUI();toast('Scribbled out — Ctrl+Z brings it back');}return true;}
 /* ---- tool wheel: hold the pen still on the page and pick another pen, highlighter or eraser ---- */
 let WH=null;
-function openWheel(x,y,pid){closeWheel();if(S.read)return;const items=[...S.set.pens.map((p,i)=>({t:'pen'+i,c:colOf(p.c),k:'pen'})),...S.set.hls.map((p,i)=>({t:'hl'+i,c:colOf(p.c),k:'hl'})),{t:'eraser',k:'eraser'},{t:'lasso',k:'lasso'}];
+function openWheel(x,y,pid){closeWheel();if(S.read)return;const shp=S.tool==='shape',items=shp?[...S.set.pens.map((p,i)=>({t:'sc'+i,c:colOf(p.c),k:'pen',on:(S.ui.lastPen||0)===i})),{t:'pen'+(S.ui.lastPen||0),k:'pencil'},{t:'eraser',k:'eraser'},{t:'lasso',k:'lasso'}]
+  :[...S.set.pens.map((p,i)=>({t:'pen'+i,c:colOf(p.c),k:'pen'})),...S.set.hls.map((p,i)=>({t:'hl'+i,c:colOf(p.c),k:'hl'})),{t:'eraser',k:'eraser'},{t:'lasso',k:'lasso'}];
  const el=document.createElement('div');el.id='wheel';const n=items.length,R=Math.max(78,Math.round(n*54/(2*Math.PI)));el.style.setProperty('--wr',(R+30)+'px');
- el.innerHTML=items.map((it,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return `<button class="wi ${S.tool===it.t?'on':''}" data-wt="${it.t}" style="left:${(R*Math.cos(a)).toFixed(1)}px;top:${(R*Math.sin(a)).toFixed(1)}px">${it.k==='pen'?`<span class="wdot" style="background:${it.c}"></span>`:it.k==='hl'?`<span class="wdot wh" style="background:${it.c}"></span>`:ic(it.k)}</button>`;}).join('')+`<button class="wc" data-wt="">${ic('x')}</button>`;
+ el.innerHTML=items.map((it,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return `<button class="wi ${(it.on!=null?it.on:S.tool===it.t)?'on':''}" data-wt="${it.t}" style="left:${(R*Math.cos(a)).toFixed(1)}px;top:${(R*Math.sin(a)).toFixed(1)}px">${it.k==='pen'?`<span class="wdot" style="background:${it.c}"></span>`:it.k==='hl'?`<span class="wdot wh" style="background:${it.c}"></span>`:ic(it.k)}</button>`;}).join('')+`<button class="wc" data-wt="">${shp?ic(S.set.shape):ic('x')}</button>`;if(shp)el.classList.add('shp');
  el.style.left=clamp(x,R+34,innerWidth-R-34)+'px';el.style.top=clamp(y,R+34,innerHeight-R-34)+'px';document.body.appendChild(el);try{navigator.vibrate&&navigator.vibrate(8);}catch{}
  WH={el,pid,cx:parseFloat(el.style.left),cy:parseFloat(el.style.top),items,n,hot:null,moved:false};
- const pick=t=>{if(t)setTool(t);closeWheel();};
+ const pick=t=>{if(/^sc\d$/.test(t)){S.ui.lastPen=+t.slice(2);saveUI();renderDraw();toast('Shape colour changed');}else if(t)setTool(t);closeWheel();};
  /* slide to an item and lift, or lift and tap one */
  WH.mv=e=>{if(!WH||e.pointerId!==WH.pid)return;const dx=e.clientX-WH.cx,dy=e.clientY-WH.cy;const d=Math.hypot(dx,dy);let hot=null;if(d>40){WH.moved=true;let a=Math.atan2(dy,dx)+Math.PI/2;if(a<0)a+=2*Math.PI;hot=WH.items[Math.round(a/(2*Math.PI/WH.n))%WH.n].t;}
   if(hot!==WH.hot){WH.hot=hot;for(const b of WH.el.querySelectorAll('.wi'))b.classList.toggle('hot',b.dataset.wt===hot);}};
@@ -1011,10 +1021,10 @@ function ribbon(){$('#tools').innerHTML=`
 <div class="tp" data-tab="view"><button class="tb" data-a="rules" id="vRules" title="Rule lines and grids">${ic('rules')}<span class="lb">Rule lines</span>${ic('chev','dd')}</button><button class="tb" data-a="pagecolor" title="Page colour"><span class="pcdot" id="pcDot"></span><span class="lb">Page colour</span>${ic('chev','dd')}</button>
  <button class="tb" data-a="a4" id="vA4" title="Show A4 page edges and print margins on the endless page">${ic('page')}<span class="lb">A4 guides</span></button>
  <select class="sel" id="vOrient" title="A4 orientation"><option value="p">Portrait</option><option value="l">Landscape</option></select>
- <button class="tb" data-a="paperDefault" title="New pages start with these paper settings"><span class="lb">Use for new pages</span></button><span class="sep"></span>
+<span class="sep"></span>
  <button class="tb" data-a="export" title="Print or save as PDF">${ic('print')}<span class="lb">Print / PDF</span></button><span class="sep"></span>
  <button class="tb" data-a="split" id="vSplit" title="Open a second page next to this one">${ic('split')}<span class="lb">Split view</span></button><span class="sep"></span><button class="tb" data-a="zout" title="Zoom out">${ic('zout')}</button><span class="lb" id="zLbl" style="font-size:12.5px;color:var(--mute);min-width:42px;text-align:center">100%</span><button class="tb" data-a="zin" title="Zoom in">${ic('zin')}</button><button class="tb" data-a="zfit" title="Fit page width">${ic('fit')}<span class="lb">Fit</span></button><span class="sep"></span>
- <span class="lb" style="font-size:12.5px;color:var(--mute);padding:0 4px">Default size</span><select class="sel" id="vSize">${SIZES.map(s=>`<option value="${s}">${s}</option>`).join('')}</select>
+ <span class="vsz" title="Text size for typing">${ic('type')}</span><select class="sel" id="vSize" title="Text size for typing">${SIZES.map(s=>`<option value="${s}">${s}</option>`).join('')}</select>
  <button class="tb" data-a="theme" id="vTheme"></button></div>`;
  renderDraw();updateViewTab();paintBars();const fs=$('#fSize');if(fs)fs.value=S.set.size;}
 function tbtn(tool,icon,label){return `<button class="tb ${S.tool===tool?'on':''}" data-tool="${tool}" title="${label}">${ic(icon)}<span class="lb">${label}</span></button>`;}
@@ -1022,7 +1032,7 @@ function renderDraw(){const el=$('#drawTools');if(!el)return;const P=S.set.pens,
  el.innerHTML=tbtn('type','type','Type')+tbtn('lasso','lasso','Lasso')+`<button class="tb ${S.tool==='eraser'?'on':''}" data-tool="eraser" title="Eraser — tap again to switch: strokes, point, everything">${ic('eraser')}<span class="lb">${erLbl()}</span></button><span class="sep"></span>`+
  P.map((p,i)=>`<button class="tb pen ${S.tool==='pen'+i?'on':''}" data-tool="pen${i}" title="Pen ${i+1} — tap again for colour and thickness"><span class="penwrap"><span class="tint penimg" style="--c:${colOf(p.c)}"><i></i></span></span></button>`).join('')+
  Hl.map((p,i)=>`<button class="tb pen ${S.tool==='hl'+i?'on':''}" data-tool="hl${i}" title="Highlighter ${i+1} — tap again for colour and thickness"><span class="penwrap"><span class="tint penimg mk" style="--c:${colOf(p.c)}"><i></i></span></span></button>`).join('')+
- `<span class="sep"></span><button class="tb ${S.tool==='shape'?'on':''}" data-tool="shape" title="Shapes — tap again to pick line, arrow, rectangle or ellipse">${ic(S.set.shape)}<span class="lb">Shape</span></button><button class="tb ${R.on?'on':''}" data-a="ruler" title="Ruler: drag to move, two fingers or mouse wheel to rotate">${ic('ruler')}<span class="lb">Ruler</span></button><button class="tb" data-a="tpl" title="Templates: graphs, K-maps, logic gates — and your own">${ic('tpl')}<span class="lb">Templates</span></button><span class="sep"></span>`+
+ `<span class="sep"></span><button class="tb ${S.tool==='shape'?'on':''}" data-tool="shape" title="Shapes — tap again to pick line, arrow, rectangle or ellipse">${ic(S.set.shape)}<span class="lb">Shape</span><span class="clrbar" style="background:${colOf((P[S.ui.lastPen||0]||P[0]).c)}"></span></button><button class="tb ${R.on?'on':''}" data-a="ruler" title="Ruler: drag to move, two fingers or mouse wheel to rotate">${ic('ruler')}<span class="lb">Ruler</span></button><button class="tb" data-a="tpl" title="Templates: graphs, K-maps, logic gates — and your own">${ic('tpl')}<span class="lb">Templates</span></button><span class="sep"></span>`+
  `<button class="tb ${S.set.pencilDraws?'on':''}" data-a="pencil" title="Stylus always draws, even in Type mode">${ic('pencil')}<span class="lb">Pen always draws</span></button><button class="tb ${S.set.touchDraw?'on':''}" data-a="finger" title="Draw with your finger (otherwise fingers scroll)">${ic('hand')}<span class="lb">Finger draws</span></button><span class="sep"></span>`+
  `<button class="tb" data-a="undo" title="Undo">${ic('undo')}</button><button class="tb" data-a="redo" title="Redo">${ic('redo')}</button>`;}
 function updateViewTab(){const vt=$('#vTheme');if(vt)vt.innerHTML=`${ic('gear')}<span class="lb">Settings</span>`;const vs=$('#vSize');if(vs)vs.value=S.set.size;
@@ -1548,5 +1558,5 @@ function seed(){const P=(h,id)=>`<div dir="auto" data-id="${id||uid()}">${h}</di
  const want=SIDE?location.hash.slice(6):S.ui.doc;const docId=want&&S.items.get(want)&&!S.items.get(want).deleted?want:null;
  renderAll();if(docId)await openDoc(docId);else if(S.book)openBook(S.book);else renderPage();
  if(!SIDE&&innerWidth<=900&&!S.doc)$('#app').classList.add('drawer');
- S.read=!SIDE&&!!S.ui.read;applyRead();setTool('type');if(!SIDE){setupApp();if(syncOn())syncConnect();}renderNavBtn();window.__sn={TPLS,S,DB,CAM,openDoc,flush,undo,setZoom,newDoc,addItem,markDoc,uid,renderContent};if(SIDE)parent.postMessage({t:'side-ready',id:docId},location.origin);})();
+ S.read=!SIDE&&!!S.ui.read;applyRead();setTool('type');if(!SIDE){setupApp();if(syncOn())syncConnect();}renderNavBtn();window.__sn={TPLS,S,DB,CAM,dbg:()=>[vw(),vh(),zLim()],openDoc,flush,undo,setZoom,newDoc,addItem,markDoc,uid,renderContent};if(SIDE)parent.postMessage({t:'side-ready',id:docId},location.origin);})();
 }
