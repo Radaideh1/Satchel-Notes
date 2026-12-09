@@ -1,0 +1,45 @@
+<body>
+<div id="app">
+ <div id="scrim"></div>
+ <div id="side">
+  <aside id="nav">
+   <div class="ph"><span class="grow">Bags</span><button class="iconbtn" id="addBag" title="New bag" aria-label="New bag"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+   <div class="scroll-y" id="tree"></div>
+  </aside>
+  <aside id="bookPane">
+   <div class="bp-head" id="bpHead"></div>
+   <div class="bp-act" id="bpAct"><button class="pill" id="addPage">+ Add page</button><button class="pill" id="addSec">+ Section</button></div>
+   <div class="scroll-y" id="secList"></div>
+  </aside>
+ </div>
+ <main>
+  <div id="top">
+   <button class="iconbtn" id="navBtn" title="Show or hide bags and books" aria-label="Navigation"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+   <div id="tabs" role="tablist">
+    <button class="tab" data-tab="file">File</button><button class="tab on" data-tab="home">Home</button><button class="tab" data-tab="insert">Insert</button><button class="tab" data-tab="draw">Draw</button><button class="tab" data-tab="view">View</button>
+   </div>
+   <div id="crumbs"></div>
+   <div id="status" class="saving" role="status" title="Loading"><i></i></div>
+  </div>
+  <div id="tools"></div>
+  <div id="secCard"></div>
+  <div id="wrap">
+   <div id="view"><div id="sizer"><div id="stage" data-rule="lines">
+    <svg id="a4" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="imgLayer"></div>
+    <div id="pageHead"><input id="pageTitle" placeholder="Untitled page" autocomplete="off" spellcheck="false"><div id="pageDate"></div></div>
+    <div id="textLayer"></div>
+    <svg id="ink" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="selBox"></div>
+   </div></div></div>
+   <canvas id="live"></canvas>
+   <div id="ruler"><svg id="rSvg"></svg><div class="rbtns"><button data-r="-15" title="Rotate left 15°">−15</button><span id="rAng">0°</span><button data-r="15" title="Rotate right 15°">+15</button><button data-r="0" title="Back to 0°">Reset</button><button data-r="x" title="Hide ruler">✕</button></div></div>
+   <div id="selBar"></div>
+   <div id="empty"></div>
+  </div>
+ </main>
+</div>
+<div id="dlg"></div>
+<div id="toast" role="status"></div>
+<input type="file" id="fileImg" accept="image/*" multiple hidden>
+<input type="file" id="fileImport" accept=".json,application/json" hidden>
