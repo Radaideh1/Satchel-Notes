@@ -278,6 +278,19 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 
 /* ruler */
 #live{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.tplpop{width:min(430px,94vw);max-height:min(74vh,660px);overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+.tplgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tplcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 6px 8px;border-radius:11px;background:var(--chip);border:1px solid var(--line);color:var(--ink);text-align:center;min-width:0}
+.tplcard:hover{border-color:var(--acc)}
+.tplimg{width:100%;height:74px;display:grid;place-items:center;background:#111114;border-radius:7px;overflow:hidden}
+.tplimg img{max-width:90%;max-height:66px;pointer-events:none}
+.tpln{font-size:11.5px;line-height:1.25;color:var(--mute);overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tplx{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--mute);background:var(--pane);border:1px solid var(--line)}
+.tplx .ic{width:12px;height:12px}
+.tplrow{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13px}.tplrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tplhint{font-size:12.5px;color:var(--mute);padding:2px 2px 6px;line-height:1.45}
+.mini.dng{color:var(--danger)}
+#view.lightpaper .img.tpl img{filter:invert(1) hue-rotate(180deg)}
 #inkLayer{position:absolute;left:0;top:0;z-index:3;pointer-events:none}
 .inkgen{position:absolute;left:0;top:0;transform-origin:0 0}
 .inkgen canvas{position:absolute;display:block;width:1024px;height:1024px}
