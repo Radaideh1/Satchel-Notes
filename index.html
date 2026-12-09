@@ -652,7 +652,7 @@ function renderPage(){const d=S.doc,it=S.it;const empty=$('#empty');
 function renderContent(){mountPdfs();textLayer.innerHTML='';for(const b of S.doc.blocks)mountBlock(b);imgLayer.innerHTML='';for(const o of S.doc.images)mountImg(o);renderInk();sizeStage();}
 function fmtDate(ts){const d=new Date(ts||now());try{return d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'   '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}catch{return d.toString();}}
 function saveScroll(){if(!S.doc)return;S.ui.scroll=S.ui.scroll||{};S.ui.scroll[S.doc.id]=[Math.round(CAM.x),Math.round(CAM.y),CAM.z,1];const keys=Object.keys(S.ui.scroll);if(keys.length>200)delete S.ui.scroll[keys[0]];saveUI();}
-function restoreScroll(){stopCam();const s=S.ui.scroll&&S.ui.scroll[S.doc.id];let z=s?clamp(s[2]||1,.25,4):1;if(!s&&pdfMode())z=clamp((vw()-24)/S.W,.3,2);let x=0,y=0;if(s){if(s[3]){x=s[0];y=s[1];}else{x=-s[0];y=-s[1];}}const c=clampCam(x,y,z);camSet(c.x,c.y,z);applyZoom();}
+function restoreScroll(){stopCam();const s=S.ui.scroll&&S.ui.scroll[S.doc.id];let z=s?clamp(s[2]||1,.25,4):1;if(!s&&pdfMode())z=clamp((vw()-24)/S.W,.3,1.6);let x=0,y=0;if(s){if(s[3]){x=s[0];y=s[1];}else{x=-s[0];y=-s[1];}}const c=clampCam(x,y,z);camSet(c.x,c.y,z);applyZoom();lastVW=vw();lastVL=view.getBoundingClientRect().left;}
 
 /* ================= paper: rule lines + A4 guides ================= */
 const pageW=()=>S.doc&&S.doc.paper.orient==='l'?A4.h:A4.w;
@@ -736,6 +736,16 @@ view.addEventListener('wheel',e=>{if(!S.doc)return;e.preventDefault();stopCam();
  if(e.ctrlKey||e.metaKey){const vr=view.getBoundingClientRect();const mx=e.clientX-vr.left,my=e.clientY-vr.top;const z=clamp(CAM.z*Math.exp(-dy*.0025),.25,4);const px=(mx-CAM.x)/CAM.z,py=(my-CAM.y)/CAM.z;const c=clampCam(mx-px*z,my-py*z,z);gestureOn();camSet(c.x,c.y,z);gestureOff();return;}
  if(e.shiftKey&&!dx){dx=dy;dy=0;}const c=clampCam(CAM.x-dx,CAM.y-dy,CAM.z);camSet(c.x,c.y);},{passive:false});
 addEventListener('resize',()=>{if(S.doc)sizeStage();if(R.on)placeRuler();});
+/* keep the page placed when the page area changes width (panels open/close, rotation, split) */
+var lastVW=lastVW||0,lastVL=lastVL||0;
+function viewResized(late){const w=vw(),L=view.getBoundingClientRect().left;if(!S.doc||!w)return;
+ if(cur||NP.size){if(lastVL&&L!==lastVL){camSet(CAM.x+(lastVL-L),CAM.y);}lastVL=L;clearTimeout(viewResized.t);viewResized.t=setTimeout(()=>viewResized(true),160);return;}
+ const pw=lastVW;lastVW=w;lastVL=L;if(!pw)return;
+ stopCam();let z=CAM.z;
+ if(pw!==w&&pdfMode()){const fitOld=clamp((pw-24)/S.W,.3,1.6);if(Math.abs(z-fitOld)<.012)z=clamp((w-24)/S.W,.3,1.6);}
+ const r=z/CAM.z,c=clampCam(CAM.x*r,CAM.y*r,z);if(Math.abs(c.x-CAM.x)<.5&&Math.abs(c.y-CAM.y)<.5&&z===CAM.z)return;
+ if(late===true||pw===w)camSpring(c.x,c.y,z);else{camSet(c.x,c.y,z);applyZoom();}}
+if(window.ResizeObserver)new ResizeObserver(viewResized).observe(view);
 
 const posImgBarSoon=()=>requestAnimationFrame(()=>{try{posImgBar();}catch{}});
 /* ================= text boxes ================= */
