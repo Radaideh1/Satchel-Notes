@@ -105,7 +105,7 @@ const pdfMode=()=>!!(S.it&&S.it.kind==='pdf'&&S.doc&&S.doc.pdfs&&S.doc.pdfs.leng
 function markDoc(d){if(!d)return;d.updatedAt=now();d.dev=DEVICE;dirty.docs.add(d.id);queue();}
 function markSet(){dirty.set=true;lsSet('sn-theme',S.set.theme);queue();}
 function queue(){status('saving');clearTimeout(flushT);flushT=setTimeout(flush,450);}
-async function flush(){clearTimeout(flushT);syncFocused();
+async function flush(){clearTimeout(flushT);if(typeof cur!=='undefined'&&cur){flushT=setTimeout(flush,300);return;}syncFocused();
  if(!DB.ok){status('mem');return;}
  const its=[...dirty.items].map(i=>S.items.get(i)).filter(Boolean),ds=[...dirty.docs].map(i=>S.docs.get(i)).filter(Boolean),st=dirty.set;
  dirty.items.clear();dirty.docs.clear();dirty.set=false;
@@ -215,14 +215,14 @@ const rub=(o,d)=>Math.sign(o)*d*(1-1/(Math.abs(o)/d*.55+1));
 function rubber(x,y,z){const b=camBounds(z);const fx=x>b.maxX?b.maxX+rub(x-b.maxX,vw()):x<b.minX?b.minX+rub(x-b.minX,vw()):x;const fy=y>b.maxY?b.maxY+rub(y-b.maxY,vh()):y<b.minY?b.minY+rub(y-b.minY,vh()):y;return {x:fx,y:fy};}
 function clampCam(x,y,z){const b=camBounds(z);return {x:clamp(x,b.minX,b.maxX),y:clamp(y,b.minY,b.maxY)};}
 const rubZ=z=>z>4?4*Math.pow(z/4,.35):z<.25?.25*Math.pow(z/.25,.35):z;
-function camSet(x,y,z){CAM.x=x;CAM.y=y;if(z!=null){CAM.z=z;S.zoom=z;}stage.style.transform=`translate3d(${CAM.x}px,${CAM.y}px,0) scale(${CAM.z})`;if(z!=null){const zl=$('#zLbl');if(zl)zl.textContent=Math.round(clamp(z,.25,4)*100)+'%';}camMoved();}
+function camSet(x,y,z){CAM.x=x;CAM.y=y;if(z!=null){CAM.z=z;S.zoom=z;}if(stage.style.willChange==='transform')stage.style.transform=`translate3d(${CAM.x}px,${CAM.y}px,0) scale(${CAM.z})`;else{const d=devicePixelRatio||1;stage.style.transform=`translate3d(${Math.round(CAM.x*d)/d}px,${Math.round(CAM.y*d)/d}px,0) scale(${CAM.z})`;}if(z!=null){const zl=$('#zLbl');if(zl)zl.textContent=Math.round(clamp(z,.25,4)*100)+'%';}camMoved();}
 const pager=document.createElement('div');pager.id='pdfPager';wrap.appendChild(pager);
 function pdfPager(){if(!pdfMode()){pager.classList.remove('on');return;}const o=S.doc.pdfs[0];const cy=(vh()/2-CAM.y)/CAM.z-o.y;let acc=0,n=1;for(let i=0;i<o.pages.length;i++){const h=o.pages[i][1]*o.w/o.pages[i][0]+PDF_GAP;if(cy<acc+h){n=i+1;break;}acc+=h;n=i+1;}
  pager.textContent=`${n} / ${o.pages.length}`;pager.classList.add('on');clearTimeout(pager.t);pager.t=setTimeout(()=>pager.classList.remove('on'),1300);}
 function camMoved(){pdfSoon();posSelBar();posImgBar();posBlkBar();showBars();clearTimeout(camMoved.t);pdfPager();camMoved.t=setTimeout(()=>{if(!S.doc)return;if(!pdfMode()&&-CAM.y+vh()>S.H*CAM.z-260){S.extraH+=900;sizeStage();}saveScroll();},140);}
 function stopCam(){if(camRaf){cancelAnimationFrame(camRaf);camRaf=0;}}
 function gestureOn(){clearTimeout(camAnimT);stage.style.willChange='transform';}
-function gestureOff(){clearTimeout(camAnimT);camAnimT=setTimeout(()=>{stage.style.willChange='';const z=$('#zLbl');if(z)z.textContent=Math.round(CAM.z*100)+'%';if(R.on)drawTicks();},160);}
+function gestureOff(){clearTimeout(camAnimT);camAnimT=setTimeout(()=>{stage.style.willChange='';camSet(CAM.x,CAM.y);const z=$('#zLbl');if(z)z.textContent=Math.round(CAM.z*100)+'%';if(R.on)drawTicks();},160);}
 // spring the camera to a target (x,y,z), critically damped
 function camSpring(tx,ty,tz,done){stopCam();const x0=CAM.x,y0=CAM.y,z0=CAM.z,t0=performance.now(),w=11;gestureOn();
  const f=t=>{const s=(t-t0)/1000,k=(1+w*s)*Math.exp(-w*s);camSet(tx+(x0-tx)*k,ty+(y0-ty)*k,tz+(z0-tz)*k);if(k>.002)camRaf=requestAnimationFrame(f);else{camRaf=0;camSet(tx,ty,tz);gestureOff();done&&done();}};camRaf=requestAnimationFrame(f);}
@@ -531,8 +531,8 @@ function strokeEl(st){const c=colOf(st.c);
  const g=document.createElementNS(NS,'g');g.dataset.id=st.id;g.setAttribute('style','stroke:'+c+';fill:none');g.setAttribute('stroke-linecap','round');g.setAttribute('stroke-linejoin','round');
  const p=st.p,n=p.length/3;const add=(d,w)=>{const e=document.createElementNS(NS,'path');e.setAttribute('d',d);e.setAttribute('stroke-width',f1(w));g.appendChild(e);};
  if(n<2){add(`M${f1(p[0])},${f1(p[1])}l.01,0`,pw(st.w,p[2]));return g;}
- const step=Math.max(.2,st.w*.11);let start=0,lvl=null;
- for(let i=1;i<n;i++){const w=Math.max(.35,Math.round(pw(st.w,(p[i*3-1]+p[i*3+2])/2)/step)*step);if(lvl===null){lvl=w;start=i-1;}else if(Math.abs(w-lvl)>1e-6){add(crD(p,start,i-1),lvl);start=i-1;lvl=w;}}
+ const step=Math.max(.22,st.w*.12);let start=0,lvl=null;
+ for(let i=1;i<n;i++){const raw=pw(st.w,(p[i*3-1]+p[i*3+2])/2),w=Math.max(.35,Math.round(raw/step)*step);if(lvl===null){lvl=w;start=i-1;}else if(Math.abs(raw-lvl)>step*.85&&w!==lvl){add(crD(p,start,i-1),lvl);start=i-1;lvl=w;}}
  add(crD(p,start,n-1),lvl);return g;}
 function renderInk(){ink.innerHTML='<g id="gHl"></g><g id="gPn"></g><g id="gLive"></g>';if(!S.doc)return;const gh=$('#gHl'),gp=$('#gPn');const fh=document.createDocumentFragment(),fp=document.createDocumentFragment();
  for(const st of S.doc.strokes)(st.t==='hl'?fh:fp).appendChild(strokeEl(st));gh.appendChild(fh);gp.appendChild(fp);}
@@ -1068,7 +1068,7 @@ const SYNC={ws:null,st:'off',msg:'',retry:0,t:0,rev:0,once:false,q:{items:new Se
 const syncOn=()=>!SIDE&&DB.ok&&S.set.sync&&S.set.sync.on&&S.set.sync.url;
 async function syncLoad(){if(SYNC.loaded||!DB.ok)return;SYNC.loaded=true;try{const r=await dbGet('meta','sync');if(r){SYNC.rev=r.rev||0;SYNC.once=!!r.once;for(const k of ['items','docs','files'])(r.q&&r.q[k]||[]).forEach(id=>SYNC.q[k].add(id));}}catch{}}
 let syncSaveT=0;function syncSave(){clearTimeout(syncSaveT);syncSaveT=setTimeout(()=>{if(DB.ok)dbPut('meta',[{id:'sync',rev:SYNC.rev,once:SYNC.once,q:{items:[...SYNC.q.items],docs:[...SYNC.q.docs],files:[...SYNC.q.files]}}]).catch(()=>{});},300);}
-function syncQueue(kind,ids){if(!syncOn()||!ids.length)return;ids.forEach(id=>SYNC.q[kind].add(id));syncSave();clearTimeout(SYNC.pt);SYNC.pt=setTimeout(syncPush,250);}
+function syncQueue(kind,ids){if(!syncOn()||!ids.length)return;ids.forEach(id=>SYNC.q[kind].add(id));syncSave();clearTimeout(SYNC.pt);SYNC.pt=setTimeout(syncPush,900);}
 function syncState(st,msg){SYNC.st=st;SYNC.msg=msg||'';const el=$('#syncDot');if(el){el.className=st;el.hidden=st==='off';el.title={ok:'Synced with your server',syncing:'Syncing…',connecting:'Connecting to your server…',offline:'Server not reachable — changes are kept and sent later',error:'Sync error: '+(msg||'')}[st]||'';}
  const ln=$('#syncLine');if(ln)ln.textContent=syncLabel();}
 const syncLabel=()=>({off:'Not connected',ok:'Synced',syncing:'Syncing…',connecting:'Connecting…',offline:'Server not reachable (will retry)',error:'Error: '+SYNC.msg}[SYNC.st]||'');
@@ -1102,10 +1102,10 @@ async function syncApply(m){const wi=[],wd=[];let cur=false;
  if(wi.length)await dbPut('items',wi);if(wd.length)await dbPut('docs',wd);
  for(const f of m.files||[]){if(!f||!f.id)continue;let have=null;try{have=await dbGet('files',cleanId(f.id));}catch{}if(!have)syncSend({t:'getfile',id:f.id});}
  if(cur)renderContent();if(wi.length||wd.length){renderAll();if(!S.doc&&S.book)openBook(S.book);bcast({t:'saved',items:wi.map(x=>x.id),docs:wd.map(x=>x.id)});}}
-async function syncPush(){if(!syncOn()||SYNC.busy||!SYNC.ws||SYNC.ws.readyState!==1||SYNC.st==='connecting')return;
+async function syncPush(){if(cur){clearTimeout(SYNC.pt);SYNC.pt=setTimeout(syncPush,500);return;}if(!syncOn()||SYNC.busy||!SYNC.ws||SYNC.ws.readyState!==1||SYNC.st==='connecting')return;
  const items=[],docs=[],files=[];let bytes=0;
  for(const id of [...SYNC.q.items].slice(0,300)){const it=S.items.get(id);if(it){items.push(it);SYNC.sent.set('items:'+id,it.updatedAt);}else SYNC.q.items.delete(id);}
- for(const id of [...SYNC.q.docs]){let d=S.docs.get(id);if(!d){try{d=await dbGet('docs',id);}catch{}}if(!d){SYNC.q.docs.delete(id);continue;}docs.push(d);SYNC.sent.set('docs:'+id,d.updatedAt);bytes+=JSON.stringify(d).length;if(docs.length>=40||bytes>8e6)break;}
+ for(const id of [...SYNC.q.docs]){let d=S.docs.get(id);if(!d){try{d=await dbGet('docs',id);}catch{}}if(!d){SYNC.q.docs.delete(id);continue;}docs.push(d);SYNC.sent.set('docs:'+id,d.updatedAt);bytes+=(d.strokes||[]).length+(d.blocks||[]).length;if(docs.length>=20||bytes>4000)break;}
  for(const id of [...SYNC.q.files].slice(0,2)){try{const f=await dbGet('files',id);if(!f){SYNC.q.files.delete(id);continue;}const data=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>res(null);r.readAsDataURL(f.blob);});if(data)files.push({id:f.id,name:f.name,type:f.type,data});}catch{}}
  if(!items.length&&!docs.length&&!files.length){syncState('ok');return;}
  SYNC.busy=true;syncState('syncing');if(!syncSend({t:'push',items,docs,files}))SYNC.busy=false;setTimeout(()=>{if(SYNC.busy){SYNC.busy=false;syncPush();}},30000);}
