@@ -359,6 +359,10 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 #sideSwap,#sideClose{display:none}
 .sidemode #side,.sidemode #paneBtn,.sidemode #crumbs,.sidemode #setBtn,.sidemode #split{display:none!important}
 .sidemode #sideSwap,.sidemode #sideClose{display:grid}
+.sidemode #tabs,.sidemode #status,.sidemode #tools{display:none!important}
+.sidemode #top{justify-content:space-between}
+#app.split #wrap::after,#app.split.side-active #split::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--acc);z-index:8;pointer-events:none;opacity:.9}
+#app.split.side-active #wrap::after{display:none}
 .sidemode #top{gap:4px}
 .sidemark{width:6px;height:20px;border-radius:3px;background:var(--c);flex:none}
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:11px;font-size:14px;transition:opacity .2s,transform .2s;pointer-events:none;z-index:70;max-width:min(520px,90vw);text-align:center}
