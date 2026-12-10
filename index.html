@@ -543,29 +543,38 @@ const uid=()=>Date.now().toString(36).slice(-5)+Math.random().toString(36).slice
    While you write (and for a moment after the pen lifts), touches on the side where your hand rests
    are ignored. A hand that landed before the pen is cancelled when the pen touches down, and whatever
    it started (a scroll, a zoom, a picture drag) is undone. */
-const PALM={down:false,last:-1e9,x:0,y:0,seen:false,ids:new Set(),act:new Map(),tch:new Map(),tpalm:new Set(),sent:0};
-const PALM_HOLD=1600;
+const PALM={down:false,last:-1e9,x:0,y:0,seen:false,ids:new Set(),act:new Map(),pos:new Map(),sus:new Set(),tch:new Map(),tpalm:new Set(),sent:0};
+const PALM_HOLD=1200;
 const palmOn=()=>{try{return S.set.palm!==false;}catch{return false;}};
 function palmZone(x,y){const o=(S.set.palmHand||'rb'),right=o[0]!=='l',pos=o[1],dx=x-PALM.x,dy=y-PALM.y;
  const side=right?dx>-70:dx<70,vert=pos==='a'?dy<160:pos==='s'?dy>-420:dy>-140;return side&&vert;}
-function isPalm(x,y,w,h){if(!palmOn()||!PALM.seen)return false;const now=performance.now();if(PALM.down)return true;
- if(now-PALM.last<6000&&(w>70||h>70))return true;/* a broad contact patch is a hand, not a finger */
- return now-PALM.last<PALM_HOLD&&palmZone(x,y);}
+function isPalm(x,y){if(!palmOn()||!PALM.seen)return false;if(PALM.down)return true;return performance.now()-PALM.last<PALM_HOLD&&palmZone(x,y);}
 function penSeen(e){PALM.seen=true;PALM.last=performance.now();PALM.x=e.clientX;PALM.y=e.clientY;
  if(PALM.last-PALM.sent>220){PALM.sent=PALM.last;const m={t:'palmpen',x:e.clientX,y:e.clientY};try{if(SIDE)parent.postMessage(m,location.origin);else{const f=$('#sideFrame');if(f&&f.offsetParent){const r=f.getBoundingClientRect();f.contentWindow.postMessage({...m,x:m.x-r.left,y:m.y-r.top},location.origin);}}}catch{}}}
-function palmAbort(){if(!PALM.act.size)return;const now=performance.now();for(const id of PALM.act.keys())PALM.ids.add(id);for(const id of PALM.tch.keys())PALM.tpalm.add(id);
+function palmAbort(){PALM.sus.clear();if(!PALM.act.size)return;const now=performance.now();for(const id of PALM.act.keys())PALM.ids.add(id);for(const id of PALM.tch.keys())PALM.tpalm.add(id);
  try{tapStart=null;if(cur&&cur.ptype==='touch')cancelInk();
   if(NAV){const c=NAV.c0;if(c&&now-NAV.at<1200){stopCam();camSet(c.x,c.y,c.z);}NAV=null;gestureOff();}NP.clear();
   if(IG&&[...IG.ptrs.keys()].some(id=>PALM.act.has(id))){if(IG.moved){Object.assign(IG.o,IG.start);if(!IG.start.r)delete IG.o.r;applyImg(IG.el,IG.o);}IG=null;}}catch(err){console.warn(err);}
  PALM.act.clear();}
+/* a touch that might be the hand waits; if it and another finger spread or pinch, it was a zoom after all */
+function palmPinch(){if(!PALM.sus.size||PALM.down||PALM.pos.size<2)return;const mv=p=>Math.hypot(p.x-p.x0,p.y-p.y0)>=12;
+ for(const s of PALM.sus){const a=PALM.pos.get(s);if(!a||!mv(a))continue;for(const [o,b] of PALM.pos){if(o===s||!mv(b))continue;
+  if(Math.abs(Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(a.x0-b.x0,a.y0-b.y0))<24)continue;
+  /* a pinch: hand both fingers to the zoom */
+  for(const id of [...PALM.sus]){PALM.sus.delete(id);PALM.ids.delete(id);PALM.act.set(id,1);}
+  try{tapStart=null;for(const [id,p] of PALM.pos)if(!NP.has(id))navDown({pointerId:id,clientX:p.x,clientY:p.y,timeStamp:performance.now()});}catch(err){console.warn(err);}return;}}}
 addEventListener('pointerdown',e=>{if(e.pointerType==='pen'){penSeen(e);PALM.down=true;palmAbort();return;}if(e.pointerType!=='touch')return;
- if(isPalm(e.clientX,e.clientY,e.width,e.height)){PALM.ids.add(e.pointerId);e.preventDefault();e.stopImmediatePropagation();return;}PALM.act.set(e.pointerId,1);},true);
-addEventListener('pointermove',e=>{if(e.pointerType==='pen'){penSeen(e);return;}if(PALM.ids.has(e.pointerId)){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,passive:false});
-const palmUp=e=>{if(e.pointerType==='pen'){penSeen(e);PALM.down=false;return;}PALM.act.delete(e.pointerId);if(PALM.ids.has(e.pointerId)){PALM.ids.delete(e.pointerId);e.stopImmediatePropagation();}};
+ PALM.pos.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});
+ if(isPalm(e.clientX,e.clientY)){PALM.ids.add(e.pointerId);if(!PALM.down)PALM.sus.add(e.pointerId);e.preventDefault();e.stopImmediatePropagation();return;}PALM.act.set(e.pointerId,1);},true);
+/* only a pen touching the screen counts as writing; a pen hovering above it does not */
+addEventListener('pointermove',e=>{if(e.pointerType==='pen'){if(e.buttons||PALM.down)penSeen(e);return;}if(e.pointerType!=='touch')return;
+ const p=PALM.pos.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY;}if(PALM.sus.size)palmPinch();
+ if(PALM.ids.has(e.pointerId)){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,passive:false});
+const palmUp=e=>{if(e.pointerType==='pen'){penSeen(e);PALM.down=false;return;}PALM.pos.delete(e.pointerId);PALM.sus.delete(e.pointerId);PALM.act.delete(e.pointerId);if(PALM.ids.has(e.pointerId)){PALM.ids.delete(e.pointerId);e.stopImmediatePropagation();}};
 addEventListener('pointerup',palmUp,true);addEventListener('pointercancel',palmUp,true);
 /* the touch events behind a palm must not tap, focus text or scroll either */
 addEventListener('touchstart',e=>{let palm=false;for(const t of e.changedTouches){if(t.touchType==='stylus')continue;PALM.tch.set(t.identifier,1);
-  if(isPalm(t.clientX,t.clientY,(t.radiusX||0)*2,(t.radiusY||0)*2)){PALM.tpalm.add(t.identifier);palm=true;}}if(palm&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
+  if(isPalm(t.clientX,t.clientY)){PALM.tpalm.add(t.identifier);palm=true;}}if(palm&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
 const palmTEnd=e=>{let palm=false;for(const t of e.changedTouches){PALM.tch.delete(t.identifier);if(PALM.tpalm.delete(t.identifier))palm=true;}if(palm&&e.cancelable)e.preventDefault();};
 addEventListener('touchend',palmTEnd,{capture:true,passive:false});addEventListener('touchcancel',palmTEnd,{capture:true,passive:false});
 addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(PALM.tpalm.has(t.identifier)){if(e.cancelable)e.preventDefault();return;}},{capture:true,passive:false});
