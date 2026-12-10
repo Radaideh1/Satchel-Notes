@@ -311,6 +311,10 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 @media print{html,body{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important;position:static!important}
  body>*:not(#printRoot){display:none!important}#printRoot{display:block!important}
  #printRoot img{display:block;width:100vw;height:100vh;object-fit:contain;break-after:page;page-break-after:always}#printRoot img:last-child{break-after:auto;page-break-after:auto}}
+.palmq{font-size:13px;color:var(--mute);margin:10px 2px 6px}
+.palmgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.palmopt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-size:11.5px;line-height:1.25;text-align:center}
+.palmopt svg{width:100%;max-width:100px;height:auto}.palmopt.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 45%,transparent)}
 #wheel{position:fixed;z-index:60;width:0;height:0;animation:wheelIn .16s cubic-bezier(.2,.8,.3,1)}
 #wheel::before{content:"";position:absolute;left:calc(-1*var(--wr,108px));top:calc(-1*var(--wr,108px));width:calc(2*var(--wr,108px));height:calc(2*var(--wr,108px));border-radius:50%;background:color-mix(in srgb,var(--pane) 86%,transparent);border:1px solid var(--line);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #wheel .wi,#wheel .wc{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:grid;place-items:center;background:var(--chip);border:1px solid var(--line);color:var(--ink);transition:transform .12s,background .12s}
@@ -535,6 +539,39 @@ main{flex:1;display:flex;flex-direction:column;height:100%;position:relative;min
 /* ================= helpers ================= */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36).slice(-5)+Math.random().toString(36).slice(2,9);
+/* ================= palm rejection =================
+   While you write (and for a moment after the pen lifts), touches on the side where your hand rests
+   are ignored. A hand that landed before the pen is cancelled when the pen touches down, and whatever
+   it started (a scroll, a zoom, a picture drag) is undone. */
+const PALM={down:false,last:-1e9,x:0,y:0,seen:false,ids:new Set(),act:new Map(),tch:new Map(),tpalm:new Set(),sent:0};
+const PALM_HOLD=1600;
+const palmOn=()=>{try{return S.set.palm!==false;}catch{return false;}};
+function palmZone(x,y){const o=(S.set.palmHand||'rb'),right=o[0]!=='l',pos=o[1],dx=x-PALM.x,dy=y-PALM.y;
+ const side=right?dx>-70:dx<70,vert=pos==='a'?dy<160:pos==='s'?dy>-420:dy>-140;return side&&vert;}
+function isPalm(x,y,w,h){if(!palmOn()||!PALM.seen)return false;const now=performance.now();if(PALM.down)return true;
+ if(now-PALM.last<6000&&(w>70||h>70))return true;/* a broad contact patch is a hand, not a finger */
+ return now-PALM.last<PALM_HOLD&&palmZone(x,y);}
+function penSeen(e){PALM.seen=true;PALM.last=performance.now();PALM.x=e.clientX;PALM.y=e.clientY;
+ if(PALM.last-PALM.sent>220){PALM.sent=PALM.last;const m={t:'palmpen',x:e.clientX,y:e.clientY};try{if(SIDE)parent.postMessage(m,location.origin);else{const f=$('#sideFrame');if(f&&f.offsetParent){const r=f.getBoundingClientRect();f.contentWindow.postMessage({...m,x:m.x-r.left,y:m.y-r.top},location.origin);}}}catch{}}}
+function palmAbort(){if(!PALM.act.size)return;const now=performance.now();for(const id of PALM.act.keys())PALM.ids.add(id);for(const id of PALM.tch.keys())PALM.tpalm.add(id);
+ try{tapStart=null;if(cur&&cur.ptype==='touch')cancelInk();
+  if(NAV){const c=NAV.c0;if(c&&now-NAV.at<1200){stopCam();camSet(c.x,c.y,c.z);}NAV=null;gestureOff();}NP.clear();
+  if(IG&&[...IG.ptrs.keys()].some(id=>PALM.act.has(id))){if(IG.moved){Object.assign(IG.o,IG.start);if(!IG.start.r)delete IG.o.r;applyImg(IG.el,IG.o);}IG=null;}}catch(err){console.warn(err);}
+ PALM.act.clear();}
+addEventListener('pointerdown',e=>{if(e.pointerType==='pen'){penSeen(e);PALM.down=true;palmAbort();return;}if(e.pointerType!=='touch')return;
+ if(isPalm(e.clientX,e.clientY,e.width,e.height)){PALM.ids.add(e.pointerId);e.preventDefault();e.stopImmediatePropagation();return;}PALM.act.set(e.pointerId,1);},true);
+addEventListener('pointermove',e=>{if(e.pointerType==='pen'){penSeen(e);return;}if(PALM.ids.has(e.pointerId)){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,passive:false});
+const palmUp=e=>{if(e.pointerType==='pen'){penSeen(e);PALM.down=false;return;}PALM.act.delete(e.pointerId);if(PALM.ids.has(e.pointerId)){PALM.ids.delete(e.pointerId);e.stopImmediatePropagation();}};
+addEventListener('pointerup',palmUp,true);addEventListener('pointercancel',palmUp,true);
+/* the touch events behind a palm must not tap, focus text or scroll either */
+addEventListener('touchstart',e=>{let palm=false;for(const t of e.changedTouches){if(t.touchType==='stylus')continue;PALM.tch.set(t.identifier,1);
+  if(isPalm(t.clientX,t.clientY,(t.radiusX||0)*2,(t.radiusY||0)*2)){PALM.tpalm.add(t.identifier);palm=true;}}if(palm&&e.cancelable)e.preventDefault();},{capture:true,passive:false});
+const palmTEnd=e=>{let palm=false;for(const t of e.changedTouches){PALM.tch.delete(t.identifier);if(PALM.tpalm.delete(t.identifier))palm=true;}if(palm&&e.cancelable)e.preventDefault();};
+addEventListener('touchend',palmTEnd,{capture:true,passive:false});addEventListener('touchcancel',palmTEnd,{capture:true,passive:false});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(PALM.tpalm.has(t.identifier)){if(e.cancelable)e.preventDefault();return;}},{capture:true,passive:false});
+/* a pen writing in the other half of split view counts too */
+addEventListener('message',e=>{if(e.origin!==location.origin)return;const m=e.data;if(!m||m.t!=='palmpen')return;let x=m.x,y=m.y;
+ if(!SIDE){const f=$('#sideFrame');if(!f)return;const r=f.getBoundingClientRect();x+=r.left;y+=r.top;}PALM.seen=true;PALM.last=performance.now();PALM.x=x;PALM.y=y;});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const now=()=>Date.now();
@@ -818,10 +855,10 @@ sbV.addEventListener('pointerup',sbEnd);sbV.addEventListener('pointercancel',sbE
 const NP=new Map();let NAV=null;
 function navTrack(e){NP.set(e.pointerId,{x:e.clientX,y:e.clientY});}
 function navDown(e){const boost=camRaf&&FL.on?{vx:FL.vx,vy:FL.vy}:null;stopCam();FL.on=false;NP.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(NP.size===1){promote();NAV={mode:'pending',id:e.pointerId,sx:e.clientX,sy:e.clientY,cx:CAM.x,cy:CAM.y,t0:e.timeStamp,boost,s:[[e.timeStamp,e.clientX,e.clientY]]};}
+ if(NP.size===1){promote();NAV={mode:'pending',id:e.pointerId,sx:e.clientX,sy:e.clientY,cx:CAM.x,cy:CAM.y,t0:e.timeStamp,boost,s:[[e.timeStamp,e.clientX,e.clientY]],c0:{x:CAM.x,y:CAM.y,z:CAM.z},at:performance.now()};}
  else if(NP.size===2)pinchStart();}
 function pinchStart(){if(cur&&cur.ptype==='touch')cancelInk();tapStart=null;const [a,b]=[...NP.values()];const vr=vRect();const mx=(a.x+b.x)/2-vr.left,my=(a.y+b.y)/2-vr.top;
- NAV={mode:'pinch',zl:zLim(),d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:CAM.z,px:(mx-CAM.x)/CAM.z,py:(my-CAM.y)/CAM.z,vr};gestureOn();blurEditor();}
+ const c0=NAV&&NAV.c0&&performance.now()-NAV.at<1200?NAV.c0:{x:CAM.x,y:CAM.y,z:CAM.z};NAV={mode:'pinch',zl:zLim(),d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:CAM.z,px:(mx-CAM.x)/CAM.z,py:(my-CAM.y)/CAM.z,vr,c0,at:NAV&&NAV.at||performance.now()};gestureOn();blurEditor();}
 function navMove(e){if(!NP.has(e.pointerId)||!NAV)return;NP.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(NAV.mode==='pending'&&e.pointerId===NAV.id){if(Math.hypot(e.clientX-NAV.sx,e.clientY-NAV.sy)>8){NAV.mode='pan';NAV.sx=e.clientX;NAV.sy=e.clientY;tapStart=null;gestureOn();}else return;}
  if(NAV.mode==='pan'&&e.pointerId===NAV.id){e.preventDefault&&e.preventDefault();const r=rubber(NAV.cx+e.clientX-NAV.sx,NAV.cy+e.clientY-NAV.sy,CAM.z);camSet(r.x,r.y);NAV.s.push([e.timeStamp,e.clientX,e.clientY]);if(NAV.s.length>12)NAV.s.shift();}
@@ -1891,19 +1928,29 @@ const ACCENTS={slate:['#aab3c0','#d4dae3','#111','#55606f'],violet:['#9d6ef0','#
 function applyTheme(){const r=document.documentElement;const t=THEMES[S.set.theme]?S.set.theme:'night';r.dataset.appTheme=t;const A=ACCENTS[S.set.accent]||ACCENTS.slate;const light=t==='light';
  r.style.setProperty('--acc',light?A[3]:A[0]);r.style.setProperty('--acc2',light?A[3]:A[1]);r.style.setProperty('--acc-ink',light?'#fff':A[2]);
  const m=$('meta[name="theme-color"]');if(m)m.content=getComputedStyle(r).getPropertyValue('--rib').trim()||'#0b0b0c';if(S.doc)inkPaperChanged();}
+const PALM_OPTS=[['ra','Right hand · hooked above'],['rs','Right hand · beside'],['rb','Right hand · below'],['la','Left hand · hooked above'],['ls','Left hand · beside'],['lb','Left hand · below']];
+/* a small picture: the line you write on, the pen tip, and the area that is ignored while you write */
+function palmPic(k){const r=k[0]==='r',p=k[1],tx=50,ty=32,hx=r?tx+22:tx-22,hy=p==='a'?ty-16:p==='s'?ty+2:ty+16,
+ zone=r?`M${tx-5} ${p==='a'?2:p==='s'?6:ty-10}H98V${p==='a'?ty+12:62}H${tx-5}Z`:`M${tx+5} ${p==='a'?2:p==='s'?6:ty-10}H2V${p==='a'?ty+12:62}H${tx+5}Z`;
+ return `<svg viewBox="0 0 100 64" width="100" height="64"><rect x="1" y="1" width="98" height="62" rx="6" fill="none" stroke="currentColor" stroke-opacity=".25"/><path d="${zone}" fill="var(--acc)" fill-opacity=".18"/>
+ <path d="M8 ${ty+6}H92" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="3 3"/><path d="M12 ${ty+4}q6-8 12 0t12 0t10-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-opacity=".7"/>
+ <line x1="${tx}" y1="${ty+5}" x2="${hx+(r?14:-14)}" y2="${hy-(p==='a'?-10:16)}" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><ellipse cx="${hx}" cy="${hy}" rx="15" ry="11" fill="currentColor" fill-opacity=".55"/><circle cx="${tx}" cy="${ty+5}" r="2.4" fill="var(--acc)"/></svg>`;}
 function openSettings(){const sw=Object.keys(ACCENTS).map(k=>`<button class="sw ${S.set.accent===k?'on':''}" data-acc="${k}" title="${k}" style="background:${ACCENTS[k][0]}"></button>`).join('');
  dialog(`<h3>Settings</h3><div class="setlbl">Theme</div><div class="themes">${Object.keys(THEMES).map(k=>`<button class="themecard ${S.set.theme===k?'on':''}" data-th="${k}"><span class="tc tc-${k}"><i></i><i></i><i></i></span>${THEMES[k]}</button>`).join('')}</div>
  <div class="setlbl">Accent colour</div><div class="accs">${sw}</div>
  <div class="setlbl">Text</div><label class="setrow">Default text size<select class="sel" id="setSize">${SIZES.map(s=>`<option value="${s}" ${s===S.set.size?'selected':''}>${s}</option>`).join('')}</select></label>
  <div class="setlbl">Pen and touch</div><label class="setrow">Stylus always draws, even in Type mode<input type="checkbox" id="setPen" ${S.set.pencilDraws?'checked':''}></label><label class="setrow">Draw with your finger<input type="checkbox" id="setFinger" ${S.set.touchDraw?'checked':''}></label><label class="setrow">Scribble over ink to erase it<input type="checkbox" id="setScribble" ${S.set.scribble!==false?'checked':''}></label>
+ <label class="setrow">Ignore my hand while I write<input type="checkbox" id="setPalm" ${S.set.palm!==false?'checked':''}></label>
+ <div class="palmq">How do you hold the pen?</div><div class="palmgrid">${PALM_OPTS.map(([k,l])=>`<button class="palmopt ${(S.set.palmHand||'rb')===k?'on':''}" data-palm="${k}" title="${l}">${palmPic(k)}<span>${l}</span></button>`).join('')}</div>
  <div class="setlbl">Sync between your devices</div>${SIDE?'':`<label class="setrow">Server address<input type="text" id="syncUrl" placeholder="my-pc.tailnet.ts.net" value="${esc((S.set.sync||{}).url||'')}" autocapitalize="off" spellcheck="false"></label><label class="setrow">Pairing code<input type="text" id="syncCode" placeholder="123456-654321" value="${esc((S.set.sync||{}).code||'')}" autocapitalize="off" spellcheck="false"></label><div class="setrow"><span id="syncLine">${esc(syncLabel())}</span><button class="mini" data-set="sync">${(S.set.sync||{}).on?'Disconnect':'Connect'}</button></div>`}
  <div class="setlbl">Your notes</div><div class="setrow"><span>${standalone()?'Installed app · saved on this device':'Saved on this device'}</span><span><button class="mini" data-set="export">Export backup</button> <button class="mini" data-set="import">Import</button></span></div>${!standalone()&&(installEvt||isIPad())?'<div class="setrow"><span>Install Shadow Note as an app</span><button class="mini" data-set="install">Install</button></div>':''}
  <div class="btns"><button class="btn pri" data-v="no">Done</button></div>`,d=>{
   d.addEventListener('click',e=>{const th=e.target.closest('[data-th]');if(th){S.set.theme=th.dataset.th;markSet();applyTheme();$$('.themecard',d).forEach(x=>x.classList.toggle('on',x===th));}
+   const pm=e.target.closest('[data-palm]');if(pm){S.set.palmHand=pm.dataset.palm;markSet();$$('.palmopt',d).forEach(x=>x.classList.toggle('on',x===pm));return;}
    const ac=e.target.closest('[data-acc]');if(ac){S.set.accent=ac.dataset.acc;markSet();applyTheme();$$('[data-acc]',d).forEach(x=>x.classList.toggle('on',x===ac));}
    const st=e.target.closest('[data-set]');if(st){const k=st.dataset.set;if(k==='sync'){const on=!(S.set.sync&&S.set.sync.on);S.set.sync={url:$('#syncUrl',d).value.trim(),code:$('#syncCode',d).value.trim(),on};if(on&&(!S.set.sync.url||!S.set.sync.code)){S.set.sync.on=false;toast('Enter the server address and pairing code');return;}markSet();st.textContent=on?'Disconnect':'Connect';if(on){SYNC.retry=0;syncConnect();}else syncDisconnect();return;}if(k==='export')exportBackup();else if(k==='install')installApp();else $('#fileImport').click();}});
   d.addEventListener('change',e=>{const t=e.target;if(t.id==='setSize'){S.set.size=+t.value;markSet();if(S.doc){applyPaper();sizeStage();}updateViewTab();}
-   if(t.id==='setPen'){S.set.pencilDraws=t.checked;markSet();renderDraw();}if(t.id==='setFinger'){S.set.touchDraw=t.checked;markSet();setTool(S.tool);}if(t.id==='setScribble'){S.set.scribble=t.checked;markSet();}});});}
+   if(t.id==='setPen'){S.set.pencilDraws=t.checked;markSet();renderDraw();}if(t.id==='setFinger'){S.set.touchDraw=t.checked;markSet();setTool(S.tool);}if(t.id==='setScribble'){S.set.scribble=t.checked;markSet();}if(t.id==='setPalm'){S.set.palm=t.checked;markSet();}});});}
 
 /* ================= rule lines + page colour popovers ================= */
 const PAGE_DARK=['#0f1b2d','#0d1f1f','#12241a','#2a0f10','#141a33','#10191c','#172416','#2e1214','#1b1c38','#14161f','#1f2414','#2a1a17','#251634','#2f1028','#241f12','#261a10'];
